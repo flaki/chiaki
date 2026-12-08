@@ -20,13 +20,13 @@
 #include "sessionlog.h"
 #include "controllermanager.h"
 #include "settings.h"
+#include "audiocompat.h"
 
 #include <QObject>
 #include <QImage>
 #include <QMouseEvent>
 #include <QTimer>
 
-class QAudioOutput;
 class QIODevice;
 class QKeyEvent;
 class Settings;
@@ -88,9 +88,9 @@ class StreamSession : public QObject
 		ChiakiPiDecoder *pi_decoder;
 #endif
 
-		QAudioDeviceInfo audio_out_device_info;
+		CompatAudioDevice audio_out_device_info;
 		unsigned int audio_buffer_size;
-		QAudioOutput *audio_output;
+		CompatAudioSink *audio_output;
 		QIODevice *audio_io;
 
 		QMap<Qt::Key, int> key_map;

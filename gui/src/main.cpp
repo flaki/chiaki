@@ -24,8 +24,6 @@ int main(int argc, char *argv[]) { return real_main(argc, argv); }
 #include <string.h>
 
 #include <QApplication>
-#include <QAudioOutput>
-#include <QAudioFormat>
 #include <QCommandLineParser>
 #include <QMap>
 #include <QSurfaceFormat>
@@ -73,7 +71,10 @@ int real_main(int argc, char *argv[])
 
 	QApplication::setWindowIcon(QIcon(":/icons/chiaki.svg"));
 
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+	// always enabled in Qt 6
 	QApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
+#endif
 
 	Settings settings;
 
@@ -154,18 +155,18 @@ int real_main(int argc, char *argv[])
 			regist_key = parser.value(regist_key_option).toUtf8();
 			if(regist_key.length() > sizeof(ChiakiConnectInfo::regist_key))
 			{
-				printf("Given regist key is too long (expected size <=%llu, got %d)\n",
+				printf("Given regist key is too long (expected size <=%llu, got %lld)\n",
 					(unsigned long long)sizeof(ChiakiConnectInfo::regist_key),
-					regist_key.length());
+					(long long)regist_key.length());
 				return 1;
 			}
 			regist_key += QByteArray(sizeof(ChiakiConnectInfo::regist_key) - regist_key.length(), 0);
 			morning = QByteArray::fromBase64(parser.value(morning_option).toUtf8());
 			if(morning.length() != sizeof(ChiakiConnectInfo::morning))
 			{
-				printf("Given morning has invalid size (expected %llu, got %d)\n",
+				printf("Given morning has invalid size (expected %llu, got %lld)\n",
 					(unsigned long long)sizeof(ChiakiConnectInfo::morning),
-					morning.length());
+					(long long)morning.length());
 				printf("Given morning has invalid size (expected %llu)", (unsigned long long)sizeof(ChiakiConnectInfo::morning));
 				return 1;
 			}

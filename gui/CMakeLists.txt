@@ -2,10 +2,23 @@
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
-find_package(Qt5 REQUIRED COMPONENTS Core Widgets Gui Concurrent Multimedia OpenGL Svg)
-if(APPLE)
-	find_package(Qt5 REQUIRED COMPONENTS MacExtras)
+set(CHIAKI_GUI_QT_VERSION "" CACHE STRING "Qt major version to build the GUI with (5 or 6). Empty to auto-detect, preferring Qt 5.")
+if(CHIAKI_GUI_QT_VERSION)
+	find_package(QT NAMES Qt${CHIAKI_GUI_QT_VERSION} REQUIRED COMPONENTS Core)
+else()
+	find_package(QT NAMES Qt5 Qt6 REQUIRED COMPONENTS Core)
 endif()
+message(STATUS "Building GUI with Qt ${QT_VERSION}")
+
+set(CHIAKI_GUI_QT_COMPONENTS Core Widgets Gui Concurrent Multimedia OpenGL Svg)
+if(QT_VERSION_MAJOR GREATER_EQUAL 6)
+	# QOpenGLWidget moved to its own module in Qt 6
+	list(APPEND CHIAKI_GUI_QT_COMPONENTS OpenGLWidgets)
+elseif(APPLE)
+	# QtMacExtras does not exist anymore in Qt 6
+	list(APPEND CHIAKI_GUI_QT_COMPONENTS MacExtras)
+endif()
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS ${CHIAKI_GUI_QT_COMPONENTS})
 if(CHIAKI_GUI_ENABLE_SDL_GAMECONTROLLER)
 	find_package(SDL2 MODULE REQUIRED)
 endif()
@@ -45,6 +58,7 @@ add_executable(chiaki WIN32
 		include/servericonwidget.h
 		src/servericonwidget.cpp
 		include/settings.h
+		include/audiocompat.h
 		src/settings.cpp
 		include/registdialog.h
 		src/registdialog.cpp
@@ -62,6 +76,9 @@ add_executable(chiaki WIN32
 		include/loginpindialog.h
 		src/loginpindialog.cpp)
 target_include_directories(chiaki PRIVATE include)
+if(QT_VERSION_MAJOR GREATER_EQUAL 6)
+	set_target_properties(chiaki PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+endif()
 
 target_link_libraries(chiaki chiaki-lib)
 if(CHIAKI_ENABLE_CLI)
@@ -69,9 +86,9 @@ if(CHIAKI_ENABLE_CLI)
 	target_link_libraries(chiaki chiaki-cli-lib)
 endif()
 
-target_link_libraries(chiaki Qt5::Core Qt5::Widgets Qt5::Gui Qt5::Concurrent Qt5::Multimedia Qt5::OpenGL Qt5::Svg)
-if(APPLE)
-	target_link_libraries(chiaki Qt5::MacExtras)
+list(TRANSFORM CHIAKI_GUI_QT_COMPONENTS PREPEND "Qt${QT_VERSION_MAJOR}::" OUTPUT_VARIABLE CHIAKI_GUI_QT_LIBRARIES)
+target_link_libraries(chiaki ${CHIAKI_GUI_QT_LIBRARIES})
+if(APPLE AND QT_VERSION_MAJOR EQUAL 5)
 	target_compile_definitions(chiaki PRIVATE CHIAKI_GUI_ENABLE_QT_MACEXTRAS)
 endif()
 if(CHIAKI_GUI_ENABLE_SDL_GAMECONTROLLER)

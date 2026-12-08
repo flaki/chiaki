@@ -7,7 +7,6 @@
 #include <chiaki/base64.h>
 
 #include <QKeyEvent>
-#include <QAudioOutput>
 
 #include <cstring>
 #include <chiaki/session.h>
@@ -84,12 +83,12 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 	}
 #endif
 
-	audio_out_device_info = QAudioDeviceInfo::defaultOutputDevice();
+	audio_out_device_info = CompatDefaultAudioOutputDevice();
 	if(!connect_info.audio_out_device.isEmpty())
 	{
-		for(QAudioDeviceInfo di : QAudioDeviceInfo::availableDevices(QAudio::AudioOutput))
+		for(const CompatAudioDevice &di : CompatAudioOutputDevices())
 		{
-			if(di.deviceName() == connect_info.audio_out_device)
+			if(CompatAudioDeviceName(di) == connect_info.audio_out_device)
 			{
 				audio_out_device_info = di;
 				break;
@@ -355,26 +354,24 @@ void StreamSession::InitAudio(unsigned int channels, unsigned int rate)
 	QAudioFormat audio_format;
 	audio_format.setSampleRate(rate);
 	audio_format.setChannelCount(channels);
-	audio_format.setSampleSize(16);
-	audio_format.setCodec("audio/pcm");
-	audio_format.setSampleType(QAudioFormat::SignedInt);
+	CompatAudioFormatSetInt16(audio_format);
 
-	QAudioDeviceInfo audio_device_info = audio_out_device_info;
+	CompatAudioDevice audio_device_info = audio_out_device_info;
 	if(!audio_device_info.isFormatSupported(audio_format))
 	{
 		CHIAKI_LOGE(log.GetChiakiLog(), "Audio Format with %u channels @ %u Hz not supported by Audio Device %s",
 					channels, rate,
-					audio_device_info.deviceName().toLocal8Bit().constData());
+					CompatAudioDeviceName(audio_device_info).toLocal8Bit().constData());
 		return;
 	}
 
-	audio_output = new QAudioOutput(audio_device_info, audio_format, this);
+	audio_output = new CompatAudioSink(audio_device_info, audio_format, this);
 	audio_output->setBufferSize(audio_buffer_size);
 	audio_io = audio_output->start();
 
 	CHIAKI_LOGI(log.GetChiakiLog(), "Audio Device %s opened with %u channels @ %u Hz, buffer size %u",
-				audio_device_info.deviceName().toLocal8Bit().constData(),
-				channels, rate, audio_output->bufferSize());
+				CompatAudioDeviceName(audio_device_info).toLocal8Bit().constData(),
+				channels, rate, (unsigned int)audio_output->bufferSize());
 }
 
 void StreamSession::PushAudioFrame(int16_t *buf, size_t samples_count)

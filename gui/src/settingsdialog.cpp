@@ -5,6 +5,7 @@
 #include <settingskeycapturedialog.h>
 #include <registdialog.h>
 #include <sessionlog.h>
+#include <audiocompat.h>
 
 #include <QHBoxLayout>
 #include <QVBoxLayout>
@@ -103,21 +104,28 @@ SettingsDialog::SettingsDialog(Settings *settings, QWidget *parent) : QDialog(pa
 		this->settings->SetAudioOutDevice(audio_device_combo_box->currentData().toString());
 	});
 
-	// do this async because it's slow, assuming availableDevices() is thread-safe
-	auto audio_devices_future = QtConcurrent::run([]() {
-		return QAudioDeviceInfo::availableDevices(QAudio::AudioOutput);
-	});
-	auto audio_devices_future_watcher = new QFutureWatcher<QList<QAudioDeviceInfo>>(this);
-	connect(audio_devices_future_watcher, &QFutureWatcher<QList<QAudioDeviceInfo>>::finished, this, [this, audio_devices_future_watcher, settings]() {
-		auto available_devices = audio_devices_future_watcher->result();
+	auto populate_audio_devices = [this, settings](const QList<CompatAudioDevice> &available_devices) {
 		while(audio_device_combo_box->count() > 1) // remove all but "Auto"
 			audio_device_combo_box->removeItem(1);
-		for(QAudioDeviceInfo di : available_devices)
-			audio_device_combo_box->addItem(di.deviceName(), di.deviceName());
+		for(const CompatAudioDevice &di : available_devices)
+			audio_device_combo_box->addItem(CompatAudioDeviceName(di), CompatAudioDeviceName(di));
 		int audio_out_device_index = audio_device_combo_box->findData(settings->GetAudioOutDevice());
 		audio_device_combo_box->setCurrentIndex(audio_out_device_index < 0 ? 0 : audio_out_device_index);
+	};
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+	// QMediaDevices is fast and must be used from the GUI thread
+	populate_audio_devices(CompatAudioOutputDevices());
+#else
+	// do this async because it's slow, assuming availableDevices() is thread-safe
+	auto audio_devices_future = QtConcurrent::run([]() {
+		return CompatAudioOutputDevices();
+	});
+	auto audio_devices_future_watcher = new QFutureWatcher<QList<CompatAudioDevice>>(this);
+	connect(audio_devices_future_watcher, &QFutureWatcher<QList<CompatAudioDevice>>::finished, this, [audio_devices_future_watcher, populate_audio_devices]() {
+		populate_audio_devices(audio_devices_future_watcher->result());
 	});
 	audio_devices_future_watcher->setFuture(audio_devices_future);
+#endif
 	general_layout->addRow(tr("Audio Output Device:"), audio_device_combo_box);
 
 	auto about_button = new QPushButton(tr("About Chiaki"), this);

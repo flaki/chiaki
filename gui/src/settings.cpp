@@ -419,7 +419,15 @@ QMap<int, Qt::Key> Settings::GetControllerMapping()
 	{
 		auto button_name = GetChiakiControllerButtonName(chiaki_button).replace(' ', '_').toLower();
 		if(settings.contains("keymap/" + button_name))
-			result[static_cast<int>(chiaki_button)] = Qt::Key(QKeySequence(settings.value("keymap/" + button_name).toString())[0]);
+		{
+			QKeySequence key_sequence(settings.value("keymap/" + button_name).toString());
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+			// QKeySequence::operator[] returns a QKeyCombination since Qt 6
+			result[static_cast<int>(chiaki_button)] = Qt::Key(key_sequence[0].toCombined());
+#else
+			result[static_cast<int>(chiaki_button)] = Qt::Key(key_sequence[0]);
+#endif
+		}
 	}
 
 	return result;

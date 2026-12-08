@@ -35,7 +35,7 @@ You can download them [here](https://git.sr.ht/~thestr4ng3r/chiaki/refs).
 
 ### Building from Source
 
-Dependencies are CMake, Qt 5 with QtMultimedia, QtOpenGL and QtSvg, FFMPEG (libavcodec with H264 is enough), libopus, OpenSSL 1.1, SDL 2,
+Dependencies are CMake (3.14 or newer), Qt 5 or Qt 6 with QtMultimedia, QtOpenGL and QtSvg, FFMPEG (libavcodec with H264 is enough), libopus, OpenSSL 1.1 or 3, SDL 2,
 protoc and the protobuf Python library (only used during compilation for Nanopb). Then, Chiaki builds just like any other CMake project:
 ```
 git submodule update --init
@@ -43,6 +43,8 @@ mkdir build && cd build
 cmake ..
 make
 ```
+
+If both Qt 5 and Qt 6 are installed, Qt 5 is used by default. Pass `-DCHIAKI_GUI_QT_VERSION=6` to CMake to build the GUI with Qt 6.
 
 For more detailed platform-specific instructions, see [doc/platform-build.md](doc/platform-build.md) or [switch/](./switch/README.md) for Nintendo Switch.
 
