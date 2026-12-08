@@ -85,7 +85,11 @@ RegistDialog::RegistDialog(Settings *settings, const QString &host, QWidget *par
 
 	connect(host_edit, &QLineEdit::textChanged, this, &RegistDialog::ValidateInput);
 	connect(psn_online_id_edit, &QLineEdit::textChanged, this, &RegistDialog::ValidateInput);
+	connect(psn_account_id_edit, &QLineEdit::textChanged, this, &RegistDialog::ValidateInput);
 	connect(pin_edit, &QLineEdit::textChanged, this, &RegistDialog::ValidateInput);
+	// Which PSN ID field is required depends on the selected console, so re-validate when it changes.
+	for(auto radio_button : { ps4_pre9_radio_button, ps4_pre10_radio_button, ps4_10_radio_button, ps5_radio_button })
+		connect(radio_button, &QRadioButton::toggled, this, &RegistDialog::ValidateInput);
 	ValidateInput();
 }
 
