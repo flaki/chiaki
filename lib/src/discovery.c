@@ -145,7 +145,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_discovery_init(ChiakiDiscovery *discovery, 
 
 	discovery->log = log;
 
-	discovery->socket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+	discovery->socket = socket(family, SOCK_DGRAM, IPPROTO_UDP);
 	if(CHIAKI_SOCKET_IS_INVALID(discovery->socket))
 	{
 		CHIAKI_LOGE(discovery->log, "Discovery failed to create socket");
@@ -158,7 +158,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_discovery_init(ChiakiDiscovery *discovery, 
 	while(true)
 	{
 		memset(&discovery->local_addr, 0, sizeof(discovery->local_addr));
-		discovery->local_addr.sa_family = family;
+		discovery->local_addr.ss_family = family;
 		if(family == AF_INET6)
 		{
 #ifndef __SWITCH__
@@ -177,7 +177,8 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_discovery_init(ChiakiDiscovery *discovery, 
 			addr->sin_port = htons(port);
 		}
 
-		r = bind(discovery->socket, &discovery->local_addr, sizeof(discovery->local_addr));
+		socklen_t local_addr_size = family == AF_INET6 ? sizeof(struct sockaddr_in6) : sizeof(struct sockaddr_in);
+		r = bind(discovery->socket, (struct sockaddr *)&discovery->local_addr, local_addr_size);
 		if(r >= 0 || !port)
 			break;
 		if(port == CHIAKI_DISCOVERY_PORT_LOCAL_MAX)
@@ -223,7 +224,7 @@ CHIAKI_EXPORT void chiaki_discovery_fini(ChiakiDiscovery *discovery)
 
 CHIAKI_EXPORT ChiakiErrorCode chiaki_discovery_send(ChiakiDiscovery *discovery, ChiakiDiscoveryPacket *packet, struct sockaddr *addr, size_t addr_size)
 {
-	if(addr->sa_family != discovery->local_addr.sa_family)
+	if(addr->sa_family != discovery->local_addr.ss_family)
 		return CHIAKI_ERR_INVALID_DATA;
 
 	char buf[512];
@@ -300,9 +301,9 @@ static void *discovery_thread_func(void *user)
 		}
 
 		char buf[512];
-		struct sockaddr client_addr;
+		struct sockaddr_storage client_addr;
 		socklen_t client_addr_size = sizeof(client_addr);
-		int n = recvfrom(discovery->socket, buf, sizeof(buf) - 1, 0, &client_addr, &client_addr_size);
+		int n = recvfrom(discovery->socket, buf, sizeof(buf) - 1, 0, (struct sockaddr *)&client_addr, &client_addr_size);
 		if(n < 0)
 		{
 			CHIAKI_LOGE(discovery->log, "Discovery thread failed to read from socket");
@@ -322,7 +323,7 @@ static void *discovery_thread_func(void *user)
 
 		char addr_buf[64];
 		ChiakiDiscoveryHost response;
-		err = chiaki_discovery_srch_response_parse(&response, &client_addr, addr_buf, sizeof(addr_buf), buf, n);
+		err = chiaki_discovery_srch_response_parse(&response, (struct sockaddr *)&client_addr, addr_buf, sizeof(addr_buf), buf, n);
 		if(err != CHIAKI_ERR_SUCCESS)
 		{
 			CHIAKI_LOGI(discovery->log, "Discovery Response invalid");
