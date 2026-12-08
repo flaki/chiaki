@@ -1,5 +1,5 @@
 
-cmake_minimum_required(VERSION 3.2)
+cmake_minimum_required(VERSION 3.2...3.31)
 
 project(chiaki)
 
@@ -68,7 +68,13 @@ if(CHIAKI_USE_SYSTEM_JERASURE)
 	endif()
 endif()
 
-find_package(PythonInterp 3 REQUIRED) # Make sure nanopb doesn't find Python 2.7 because Python 2 should just die.
+# FindPythonInterp is deprecated (CMP0148) and unavailable in recent CMake versions.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(PYTHON_EXECUTABLE "${Python3_EXECUTABLE}")
+# Make sure nanopb doesn't find Python 2.7 because Python 2 should just die.
+if(NOT DEFINED Python_EXECUTABLE)
+	set(Python_EXECUTABLE "${Python3_EXECUTABLE}")
+endif()
 
 if(CHIAKI_USE_SYSTEM_NANOPB)
 	if(CHIAKI_USE_SYSTEM_NANOPB STREQUAL AUTO)
