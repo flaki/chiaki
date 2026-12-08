@@ -99,24 +99,31 @@ error_mutex:
 
 CHIAKI_EXPORT void chiaki_ffmpeg_decoder_fini(ChiakiFfmpegDecoder *decoder)
 {
-	avcodec_close(decoder->codec_context);
+	// avcodec_free_context() also closes the context (avcodec_close() was removed in FFmpeg 7)
 	avcodec_free_context(&decoder->codec_context);
 	if(decoder->hw_device_ctx)
 		av_buffer_unref(&decoder->hw_device_ctx);
+	chiaki_mutex_fini(&decoder->mutex);
 }
 
 CHIAKI_EXPORT bool chiaki_ffmpeg_decoder_video_sample_cb(uint8_t *buf, size_t buf_size, void *user)
 {
 	ChiakiFfmpegDecoder *decoder = user;
 
+	// av_init_packet() is deprecated, packets must be allocated with av_packet_alloc()
+	AVPacket *packet = av_packet_alloc();
+	if(!packet)
+	{
+		CHIAKI_LOGE(decoder->log, "Failed to alloc AVPacket");
+		return false;
+	}
+	packet->data = buf;
+	packet->size = buf_size;
+
 	chiaki_mutex_lock(&decoder->mutex);
-	AVPacket packet;
-	av_init_packet(&packet);
-	packet.data = buf;
-	packet.size = buf_size;
 	int r;
 send_packet:
-	r = avcodec_send_packet(decoder->codec_context, &packet);
+	r = avcodec_send_packet(decoder->codec_context, packet);
 	if(r != 0)
 	{
 		if(r == AVERROR(EAGAIN))
@@ -146,24 +153,27 @@ send_packet:
 		}
 	}
 	chiaki_mutex_unlock(&decoder->mutex);
+	av_packet_free(&packet);
 
 	decoder->frame_available_cb(decoder, decoder->frame_available_cb_user);
 	return true;
 hell:
 	chiaki_mutex_unlock(&decoder->mutex);
+	av_packet_free(&packet);
 	return false;
 }
 
 static AVFrame *pull_from_hw(ChiakiFfmpegDecoder *decoder, AVFrame *hw_frame)
 {
+	// Takes ownership of hw_frame. av_frame_unref() only releases the frame's buffers,
+	// so av_frame_free() is required here, otherwise one AVFrame leaks per decoded frame.
 	AVFrame *sw_frame = av_frame_alloc();
-	if(av_hwframe_transfer_data(sw_frame, hw_frame, 0) < 0)
+	if(!sw_frame || av_hwframe_transfer_data(sw_frame, hw_frame, 0) < 0)
 	{
 		CHIAKI_LOGE(decoder->log, "Failed to transfer frame from hardware");
-		av_frame_unref(sw_frame);
-		sw_frame = NULL;
+		av_frame_free(&sw_frame);
 	}
-	av_frame_unref(hw_frame);
+	av_frame_free(&hw_frame);
 	return sw_frame;
 }
 

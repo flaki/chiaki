@@ -332,7 +332,7 @@ bool IO::FreeVideo()
 	// avcodec_alloc_context3(codec);
 	if(this->codec_context)
 	{
-		avcodec_close(this->codec_context);
+		// avcodec_free_context() also closes the context (avcodec_close() was removed in FFmpeg 7)
 		avcodec_free_context(&this->codec_context);
 	}
 
